@@ -1,6 +1,9 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <regex.h>
+
+#define ARRAY_LEN(a) (sizeof(a) / sizeof((a)[0]))
 
 typedef struct
 {
@@ -21,7 +24,6 @@ typedef struct
     char confidence[32];
     char reason[255];
 } HashCandidate;
-
 
 PrefixRule prefixes[25] = {
     // Argon2 family — won the 2015 Password Hashing Competition
@@ -93,7 +95,7 @@ HexRule hexRules[9] = {
     // 48 hex chars = 24 bytes = 192 bits
     {48, {"Tiger-192"}},
     // 56 hex chars = 28 bytes = 224 bits
-    {56, {"SHA{-224", "SHA3-224"}},
+    {56, {"SHA-224", "SHA3-224"}},
     // 64 hex chars = 32 bytes = 256 bits
     {64, {"SHA-256", "SHA3-256", "BLAKE2s-256", "RIPEMD-256"}},
     // 80 hex chars = 40 bytes = 320 bits (uncommon)
@@ -113,6 +115,19 @@ int is_hex_string(const char *s)
     int matches = regexec(&re, s, 0, NULL, 0) == 0;
     regfree(&re);
     return matches;
+}
+
+size_t identify(const char *input, HashCandidate *out, size_t max_out)
+{
+    for(size_t i = 0; i < ARRAY_LEN(prefixes); i++)
+    {
+        size_t prefixLen = strlen(prefixes[i].prefix);
+
+        if(strncmp(input, prefixes[i].prefix, prefixLen) == 0)
+        {
+            printf("Matches prefix: %s\n", prefixes[i].prefix);
+        }
+    }
 }
 
 int main(int argc, char *argv[])
@@ -140,6 +155,10 @@ int main(int argc, char *argv[])
     printf("%s\n", hashValue);
 
     printf("%d\n", is_hex_string(hashValue));
+
+    HashCandidate results[10];
+
+    size_t count = identify(hashValue, results, ARRAY_LEN(results));
 
     // Create method that takes said input and reads the string to check hash type
     return EXIT_SUCCESS;
