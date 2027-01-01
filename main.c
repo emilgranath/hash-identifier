@@ -119,15 +119,59 @@ int is_hex_string(const char *s)
 
 size_t identify(const char *input, HashCandidate *out, size_t max_out)
 {
+    size_t numMatches = 0;
     for(size_t i = 0; i < ARRAY_LEN(prefixes); i++)
     {
-        size_t prefixLen = strlen(prefixes[i].prefix);
+        PrefixRule rule = prefixes[i];
+        size_t prefixLen = strlen(rule.prefix);
 
-        if(strncmp(input, prefixes[i].prefix, prefixLen) == 0)
+        if(strncmp(input, rule.prefix, prefixLen) == 0)
         {
-            printf("Matches prefix: %s\n", prefixes[i].prefix);
+            if(numMatches < max_out)
+            {
+                printf("Matches prefix: %s\n", prefixes[i].prefix);
+                HashCandidate candidate = {0};
+                snprintf(candidate.algorithm, sizeof candidate.algorithm, "%s", rule.algorithm);
+                snprintf(candidate.confidence, sizeof candidate.confidence, "%s", "high");
+                snprintf(candidate.reason, sizeof candidate.reason, "%s", rule.description);
+                out[numMatches] = candidate;
+                numMatches++;
+            }
         }
     }
+
+    if (is_hex_string(input))
+    {
+        for(size_t i = 0; i < ARRAY_LEN(hexRules); i++)
+        {
+            HexRule rule = hexRules[i];
+            
+            if (rule.length == strlen(input))
+            {
+                for(size_t j = 0; j < ARRAY_LEN(rule.algorithms); j++)
+                {
+                    HashCandidate candidate = {0};
+                    if (numMatches < max_out && rule.algorithms[j] != NULL)
+                    {
+                        snprintf(candidate.algorithm, sizeof candidate.algorithm, "%s", rule.algorithms[j]);
+                        snprintf(candidate.reason, sizeof candidate.reason, "%s matches length %d", rule.algorithms[j], rule.length);
+                        if (j == 0)
+                        {
+                            snprintf(candidate.confidence, sizeof candidate.confidence, "%s", "medium");
+                        }
+                        else
+                        {
+                            snprintf(candidate.confidence, sizeof candidate.confidence, "%s", "low");
+                        }
+                        out[numMatches] = candidate;
+                        numMatches++;
+                    }
+                }
+            }
+        }
+    }
+
+    return numMatches;
 }
 
 int main(int argc, char *argv[])
@@ -159,6 +203,12 @@ int main(int argc, char *argv[])
     HashCandidate results[10];
 
     size_t count = identify(hashValue, results, ARRAY_LEN(results));
+
+    for(size_t i = 0; i < count; i++)
+    {
+        HashCandidate result = results[i];
+        printf("Algorithm: %s\tConfidence: %s\tDescription: %s\n", result.algorithm, result.confidence, result.reason);
+    }
 
     // Create method that takes said input and reads the string to check hash type
     return EXIT_SUCCESS;
